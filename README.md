@@ -1,143 +1,181 @@
-# Burp Suite MCP Server Extension
+# Burp Suite MCP サーバ拡張
 
-## Overview
+## 概要
 
-Integrate Burp Suite with AI Clients using the Model Context Protocol (MCP).
+Burp Suite を [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) 経由で AI クライアントと連携させるための Burp 拡張です。Claude Desktop / Claude Code / Cursor などの MCP 対応クライアントから、Burp の Proxy 履歴・Repeater・Intruder・Scanner・Collaborator などを直接操作できるようになります。
 
-For more information about the protocol visit: [modelcontextprotocol.io](https://modelcontextprotocol.io/)
+## 主な機能
 
-## Features
+- Burp Suite と AI クライアントを MCP で接続
+- Claude Desktop は自動インストーラ対応（手動で設定ファイルを書く必要なし）
+- Stdio MCP プロキシサーバを同梱（SSE 非対応のクライアントでも利用可）
 
-- Connect Burp Suite to AI clients through MCP
-- Automatic installation for Claude Desktop
-- Comes with packaged Stdio MCP proxy server
+## ざっくり使い方
 
-## Usage
+1. Burp に本拡張を読み込む
+2. Burp の `MCP` タブで MCP サーバを有効化
+3. AI クライアント側に Burp の SSE もしくは Stdio プロキシを設定
+4. AI クライアントから Burp を操作する
 
-- Install the extension in Burp Suite
-- Configure your Burp MCP server in the extension settings
-- Configure your MCP client to use the Burp SSE MCP server or stdio proxy
-- Interact with Burp through your client!
+詳細は下記セクションを参照してください。
 
-## Installation
+---
 
-### Prerequisites
+## 1. 前提条件
 
-Ensure that the following prerequisites are met before building and installing the extension:
+ビルドおよびインストールには以下が必要です。
 
-1. **Java**: Java must be installed and available in your system's PATH. You can verify this by running `java --version` in your terminal.
-2. **jar Command**: The `jar` command must be executable and available in your system's PATH. You can verify this by running `jar --version` in your terminal. This is required for building and installing the extension.
+| 必要なもの | 確認コマンド | 備考 |
+|---|---|---|
+| Java (JDK 21+) | `java --version` | Burp 同梱の Java でも可。PATH に通っていること |
+| `jar` コマンド | `jar --version` | JDK に同梱されています |
 
-### Building the Extension
+> Burp 自体のインストール手順は対象外です。Burp Suite Community / Professional いずれも本拡張は読み込めますが、Scanner 関連の MCP ツールは Professional 版でのみ有効になります。
 
-1. **Clone the Repository**: Obtain the source code for the MCP Server Extension.
-   ```
-   git clone https://github.com/PortSwigger/mcp-server.git
-   ```
+---
 
-2. **Navigate to the Project Directory**: Move into the project's root directory.
-   ```
-   cd mcp-server
-   ```
+## 2. 拡張のビルド
 
-3. **Build the JAR File**: Use Gradle to build the extension.
-   ```
-   ./gradlew embedProxyJar
-   ```
+### 2-1. リポジトリ取得
 
-   This command compiles the source code and packages it into a JAR file located in `build/libs/burp-mcp-all.jar`.
+```bash
+git clone https://github.com/PortSwigger/mcp-server.git
+cd mcp-server
+```
 
-### Loading the Extension into Burp Suite
+### 2-2. JAR をビルド
 
-1. **Open Burp Suite**: Launch your Burp Suite application.
-2. **Access the Extensions Tab**: Navigate to the `Extensions` tab.
-3. **Add the Extension**:
-    - Click on `Add`.
-    - Set `Extension Type` to `Java`.
-    - Click `Select file ...` and choose the JAR file built in the previous step.
-    - Click `Next` to load the extension.
+```bash
+./gradlew embedProxyJar
+```
 
-Upon successful loading, the MCP Server Extension will be active within Burp Suite.
+`build/libs/burp-mcp-all.jar` が生成されればビルド成功です。この JAR には MCP プロキシサーバも同梱されています。
 
-## Configuration
+> ビルドを省略したい場合は、本リポジトリの [Releases ページ](https://github.com/PortSwigger/mcp-server/releases) からビルド済みの JAR をダウンロードしてもよいです。
 
-### Configuring the Extension
-Configuration for the extension is done through the Burp Suite UI in the `MCP` tab.
-- **Toggle the MCP Server**: The `Enabled` checkbox controls whether the MCP server is active.
-- **Enable config editing**: The `Enable tools that can edit your config` checkbox allows the MCP server to expose tools which can edit Burp configuration files.
-- **Advanced options**: You can configure the port and host for the MCP server. By default, it listens on `http://127.0.0.1:9876`.
+---
 
-### Claude Desktop Client
+## 3. Burp への導入
 
-To fully utilize the MCP Server Extension with Claude, you need to configure your Claude client settings appropriately.
-The extension has an installer which will automatically configure the client settings for you.
+### 3-1. 拡張を Burp に読み込む
 
-1. Currently, Claude Desktop only support STDIO MCP Servers
-   for the service it needs.
-   This approach isn't ideal for desktop apps like Burp, so instead, Claude will start a proxy server that points to the
-   Burp instance,  
-   which hosts a web server at a known port (`localhost:9876`).
+1. **Burp Suite を起動**します。
+2. 上部メニューの **`Extensions`** タブを開きます。
+3. **`Installed`** サブタブで **`Add`** ボタンをクリックします。
+4. ダイアログで以下を設定します。
+   - **Extension type**: `Java`
+   - **Extension file (.jar)**: 先ほどビルドした `build/libs/burp-mcp-all.jar` を選択
+5. **`Next`** をクリックして読み込みます。
 
-2. **Configure Claude to use the Burp MCP server**  
-   You can do this in one of two ways:
+エラーが表示されなければ、Burp の上部に新しく **`MCP`** タブが現れます。`Output` / `Errors` サブタブが空であれば読み込み成功です。
 
-    - **Option 1: Run the installer from the extension**
-      This will add the Burp MCP server to the Claude Desktop config.
+> **トラブルシューティング**: 拡張読み込み時に `UnsupportedClassVersionError` が出る場合、Burp が使う Java のバージョンが古い可能性があります。Burp Suite の `Settings → User → Java` で JDK 21 以上を指定してください。
 
-    - **Option 2: Manually edit the config file**  
-      Open the file located at `~/Library/Application Support/Claude/claude_desktop_config.json`,
-      and replace or update it with the following:
-      ```json
-      {
-        "mcpServers": {
-          "burp": {
-            "command": "<path to Java executable packaged with Burp>",
-            "args": [
-                "-jar",
-                "/path/to/mcp/proxy/jar/mcp-proxy-all.jar",
-                "--sse-url",
-                "<your Burp MCP server URL configured in the extension>"
-            ]
-          }
-        }
-      }
-      ```
+### 3-2. MCP サーバを有効化する
 
-3. **Restart Claude Desktop** - assuming Burp is running with the extension loaded.
+1. Burp 上部の **`MCP`** タブを開きます。
+2. **`Enabled`** チェックボックスをオンにします。
+3. （任意）**`Enable tools that can edit your config`** をオンにすると、AI 側から Burp の設定 JSON を書き換える MCP ツールが解放されます。意図せぬ設定変更を避けたい場合はオフのままにしてください。
+4. **`Advanced options`** で待受ホスト・ポートを変更できます。デフォルトは `http://127.0.0.1:9876` です。
 
-## Manual installations
-If you want to install the MCP server manually you can either use the extension's SSE server directly or the packaged
-Stdio proxy server.
+これで Burp 側の準備は完了です。同じマシン上の AI クライアントから上記 URL に接続できます。
 
-### SSE MCP Server
-In order to use the SSE server directly you can just provide the url for the server in your client's configuration. Depending
-on your client and your configuration in the extension this may be with or without the `/sse` path.
+---
+
+## 4. AI クライアント側の設定
+
+### 4-A. Claude Desktop（最も簡単）
+
+Claude Desktop は現状 Stdio MCP のみ対応のため、本拡張同梱の MCP プロキシ JAR を Stdio で起動し、その先で Burp の SSE サーバへ繋ぐ構成になります。
+
+**自動インストーラを使う場合**（推奨）:
+
+1. Burp の `MCP` タブを開きます。
+2. **`Install to Claude Desktop`** ボタン（拡張に付属のインストーラ）をクリックします。
+3. Claude Desktop を再起動します。
+
+これで Claude Desktop の設定ファイルに Burp MCP サーバが追記されます。
+
+**手動で設定する場合**:
+
+`~/Library/Application Support/Claude/claude_desktop_config.json`（macOS）を編集します。Windows の場合は `%APPDATA%\Claude\claude_desktop_config.json` です。
+
+```json
+{
+  "mcpServers": {
+    "burp": {
+      "command": "<Burp 同梱の java 実行ファイルへのフルパス>",
+      "args": [
+        "-jar",
+        "/path/to/mcp-proxy-all.jar",
+        "--sse-url",
+        "http://127.0.0.1:9876"
+      ]
+    }
+  }
+}
+```
+
+- `command` は Burp Suite に同梱されている Java を指すのが安全です（バージョン不整合を防ぐため）。
+- `mcp-proxy-all.jar` は Burp の MCP タブのインストーラで任意ディレクトリに展開できます。
+- `--sse-url` は Burp 側で設定した URL（デフォルト `http://127.0.0.1:9876`）に合わせてください。
+
+設定後、Burp を起動した状態で Claude Desktop を再起動すると、Claude のツール一覧に Burp 由来のツールが現れます。
+
+### 4-B. SSE 対応クライアント（Cursor / Claude Code 等）
+
+SSE をネイティブにサポートするクライアントなら、Stdio プロキシは不要です。クライアントの MCP サーバ設定に以下のいずれかの URL を登録します。
+
 ```
 http://127.0.0.1:9876
 ```
-or
+
+または
+
 ```
 http://127.0.0.1:9876/sse
 ```
 
-### Stdio MCP Proxy Server
-The source code for the proxy server can be found here: [MCP Proxy Server](https://github.com/PortSwigger/mcp-proxy)
+どちらが必要かはクライアント実装次第です。`/sse` を付けて動かなければ付けずに、付けずに動かなければ付けて、と試してみてください。
 
-In order to support MCP Clients which only support Stdio MCP Servers, the extension comes packaged with a proxy server for
-passing requests to the SSE MCP server extension.
+### 4-C. Stdio のみ対応のクライアント（汎用）
 
-If you want to use the Stdio proxy server you can use the extension's installer option to extract the proxy server jar.
-Once you have the jar you can add the following command and args to your client configuration:
+Claude Desktop 以外で Stdio しか喋れないクライアントの場合も、同梱の MCP プロキシ JAR を経由させれば動きます。クライアント設定の `command` / `args` に以下を指定してください。
+
 ```
-/path/to/packaged/burp/java -jar /path/to/proxy/jar/mcp-proxy-all.jar --sse-url http://127.0.0.1:9876
+/path/to/burp/java -jar /path/to/mcp-proxy-all.jar --sse-url http://127.0.0.1:9876
 ```
 
-### Creating / modifying tools
+`mcp-proxy-all.jar` は Burp の MCP タブの **`Install proxy`** 系インストーラで取り出せます。プロキシ JAR のソースは [PortSwigger/mcp-proxy](https://github.com/PortSwigger/mcp-proxy) にあります。
 
-Tools are defined in `src/main/kotlin/net/portswigger/mcp/tools/Tools.kt`. To define new tools, create a new serializable
-data class with the required parameters which will come from the LLM.
+---
 
-The tool name is auto-derived from its parameters data class. A description is also needed for the LLM. You can return
-a string (or richer PromptMessageContents) to provide data back to the LLM.
+## 5. 接続確認
 
-Extend the Paginated interface to add auto-pagination support.
+最低限の動作確認は以下が手早いです。
+
+1. Burp の `MCP` タブが Enabled かつ `Output` にエラーが出ていないこと
+2. AI クライアントを再起動し、ツール一覧に Burp 由来のツール（例: `send_http1_request`, `get_proxy_http_history` など）が表示されること
+3. AI に「Burp の Proxy 履歴を 3 件見せて」と頼んでみる → `get_proxy_http_history` が呼ばれ、内容が返ってくれば疎通 OK
+
+うまく繋がらないときは Burp の `MCP` タブの `Output` / `Errors` と、クライアント側のログを併せて確認してください。
+
+---
+
+## 6. 拡張の開発（ツールの追加・編集）
+
+MCP ツールは `src/main/kotlin/net/portswigger/mcp/tools/Tools.kt` に集約されています。新しいツールを追加するには:
+
+1. 必要なパラメータを持つ `@Serializable data class` を定義する（パラメータが LLM から渡されます）。
+2. `Server.registerTools(...)` の中で `mcpTool<YourDataClass>("LLM 向けの説明") { ... }` のように登録する。
+3. ツール名はデータクラス名から自動で snake_case に変換されます（例: `SendHttp1Request` → `send_http_1_request`）。
+4. 戻り値は文字列のほか、`PromptMessageContent` のリストも返せます。
+5. ページング対応にしたい場合は `Paginated` インタフェースを実装してください。
+
+`./gradlew shadowJar` で再ビルドし、Burp の `Extensions` タブから拡張を再読み込みすれば反映されます。
+
+---
+
+## ライセンス
+
+本リポジトリのライセンス条項は `LICENSE` ファイルを参照してください。
